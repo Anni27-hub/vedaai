@@ -55,7 +55,7 @@ export default function OutputPage({ paper }: { paper: QuestionPaper }) {
 
         {/* Sections */}
         <div className="px-8 py-6 space-y-8">
-          {paper.sections.map((section, si) => (
+          {(paper.sections || []).map((section, si) => (
             <div key={si}>
               {/* Section header */}
               <h2 className="text-sm font-bold text-center text-gray-900 mb-1">{section.title}</h2>
@@ -63,13 +63,13 @@ export default function OutputPage({ paper }: { paper: QuestionPaper }) {
 
               {/* Questions */}
               <ol className="space-y-4">
-                {section.questions.map((q, qi) => (
-                  <li key={q.id} className="flex gap-3">
+                {(section.questions || []).map((q, qi) => (
+                  <li key={q.id || qi} className="flex gap-3">
                     <span className="text-xs text-gray-500 mt-0.5 shrink-0 w-6">{qi + 1}.</span>
                     <div className="flex-1">
                       <div className="flex items-start gap-2">
                         <p className="text-xs text-gray-800 flex-1 leading-relaxed">
-                          <DifficultyBadge level={q.difficulty} />
+                          <DifficultyBadge level={q.difficulty || 'Moderate'} />
                           {' '}{q.text}
                         </p>
                         <span className="text-xs text-gray-500 shrink-0 whitespace-nowrap">
@@ -90,12 +90,12 @@ export default function OutputPage({ paper }: { paper: QuestionPaper }) {
         </div>
 
         {/* Answer Key */}
-        {paper.answerKey.length > 0 && (
+        {paper.answerKey && paper.answerKey.length > 0 && (
           <div className="px-8 py-6 border-t border-gray-200 bg-gray-50">
             <h3 className="text-sm font-bold text-gray-900 mb-4">Answer Key</h3>
             <ol className="space-y-2">
               {paper.answerKey.map((ak, i) => (
-                <li key={ak.questionId} className="flex gap-3">
+                <li key={ak.questionId || i} className="flex gap-3">
                   <span className="text-xs text-gray-500 shrink-0 w-6">{i + 1}.</span>
                   <p className="text-xs text-gray-700 leading-relaxed">{ak.answer}</p>
                 </li>

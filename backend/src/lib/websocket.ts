@@ -1,6 +1,7 @@
 import { WebSocketServer, WebSocket } from 'ws'
 import { IncomingMessage } from 'http'
 import { Server } from 'http'
+import mongoose from 'mongoose'
 import { verifyAccessToken } from './auth'
 import { Assignment } from '../models'
 
@@ -11,30 +12,35 @@ export function setupWebSocket(server: Server) {
   const wss = new WebSocketServer({ server, path: '/ws' })
 
   wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
-    // Client sends: { type: 'subscribe', assignmentId: '...' }
+    const subscribedIds = new Set<string>()
+
     ws.on('message', async (raw) => {
       try {
         const msg = JSON.parse(raw.toString())
         if (msg.type === 'subscribe' && msg.assignmentId && msg.accessToken) {
           const user = verifyAccessToken(msg.accessToken)
           const id = msg.assignmentId as string
-          if (!await Assignment.exists({ _id: id, owner: user.sub })) {
-            ws.send(JSON.stringify({ type: 'error', message: 'Not authorized' }))
+          if (!mongoose.Types.ObjectId.isValid(id) || !await Assignment.exists({ _id: id, owner: user.sub })) {
+            ws.send(JSON.stringify({ type: 'error', message: 'Not authorized or assignment not found' }))
             return
           }
           if (!clients.has(id)) clients.set(id, new Set())
           clients.get(id)!.add(ws)
-
-          ws.on('close', () => {
-            clients.get(id)?.delete(ws)
-            if (clients.get(id)?.size === 0) clients.delete(id)
-          })
+          subscribedIds.add(id)
 
           ws.send(JSON.stringify({ type: 'subscribed', assignmentId: id }))
         }
-      } catch {
-        // ignore malformed messages
+      } catch (err: any) {
+        ws.send(JSON.stringify({ type: 'error', message: err?.message || 'Authentication failed' }))
       }
+    })
+
+    ws.on('close', () => {
+      subscribedIds.forEach((id) => {
+        clients.get(id)?.delete(ws)
+        if (clients.get(id)?.size === 0) clients.delete(id)
+      })
+      subscribedIds.clear()
     })
   })
 

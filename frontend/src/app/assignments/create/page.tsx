@@ -27,7 +27,9 @@ export default function CreateAssignmentPage() {
 
   const handleFile = (f: File) => {
     const allowed = ['application/pdf', 'text/plain', 'image/png', 'image/jpeg']
-    if (!allowed.includes(f.type)) {
+    const ext = f.name.slice(f.name.lastIndexOf('.')).toLowerCase()
+    const allowedExts = ['.pdf', '.txt', '.png', '.jpg', '.jpeg']
+    if (!allowed.includes(f.type) && !allowedExts.includes(ext)) {
       setError('Only PDF, TXT, PNG, JPG files allowed.')
       return
     }
@@ -70,7 +72,10 @@ export default function CreateAssignmentPage() {
       fd.append('dueDate', store.dueDate)
       fd.append('questionTypes', JSON.stringify(store.questionTypes))
       fd.append('additionalInstructions', store.additionalInstructions)
-      fd.append('title', `Assignment – ${new Date().toLocaleDateString()}`)
+      const defaultTitle = store.examTitle
+        ? `${store.examTitle} - ${store.courseName}`
+        : `${store.courseName} Assessment`
+      fd.append('title', defaultTitle)
       if (store.file) fd.append('file', store.file)
 
       const { assignment } = await api.createAssignment(fd)

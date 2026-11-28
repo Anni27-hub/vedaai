@@ -25,10 +25,10 @@ function buildPrompt(
   additionalInstructions: string,
   fileName?: string
 ): string {
-  const totalQuestions = questionTypes.reduce((s, q) => s + q.count, 0)
+  const totalQuestions = questionTypes.reduce((s, q) => s + q.count, 0) //MCQ → 10 Short Answer → 5 Long Answer → 3 total = 18
 
   const totalMarks = questionTypes.reduce(
-    (s, q) => s + q.count * q.marks,
+    (s, q) => s + q.count * q.marks,    //10*1 = 10 + 5 *2 = 10 + 3*5 = 15 total = 35
     0
   )
 
@@ -142,38 +142,56 @@ export async function generateQuestionPaper(
     const raw =
       completion.choices[0]?.message?.content || '{}'
 
-    // Clean accidental markdown
-    const cleaned = raw
-      .replace(/^```json\s*/i, '')
-      .replace(/^```\s*/i, '')
-      .replace(/```\s*$/i, '')
-      .trim()
+    // Clean accidental markdown or extract raw JSON substring
+    let cleaned = raw.trim()
+    const jsonStart = cleaned.indexOf('{')
+    const jsonEnd = cleaned.lastIndexOf('}')
+    if (jsonStart !== -1 && jsonEnd !== -1 && jsonEnd > jsonStart) {
+      cleaned = cleaned.slice(jsonStart, jsonEnd + 1)
+    } else {
+      cleaned = cleaned
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/```\s*$/i, '')
+        .trim()
+    }
 
     const parsed: ParsedPaper = JSON.parse(cleaned)
 
     // Basic validation
-    if (
-      !parsed.sections ||
-      !Array.isArray(parsed.sections)
-    ) {
-      throw new Error(
-        'Invalid AI response: missing sections array'
-      )
+    if (!parsed.sections || !Array.isArray(parsed.sections)) {
+      throw new Error('Invalid AI response: missing sections array')
     }
 
-    if (
-      !parsed.answerKey ||
-      !Array.isArray(parsed.answerKey)
-    ) {
-      throw new Error(
-        'Invalid AI response: missing answerKey array'
-      )
+    // Normalize sections and enforce difficulty enum ('Easy' | 'Moderate' | 'Hard')
+    parsed.sections = parsed.sections.map((section, si) => ({
+      title: section.title || `Section ${String.fromCharCode(65 + si)}`,
+      instruction: section.instruction || 'Attempt all questions.',
+      questions: Array.isArray(section.questions)
+        ? section.questions.map((q, qi) => {
+            const rawDiff = String(q.difficulty || '').toLowerCase()
+            let difficulty: 'Easy' | 'Moderate' | 'Hard' = 'Moderate'
+            if (rawDiff.includes('easy')) difficulty = 'Easy'
+            else if (rawDiff.includes('hard') || rawDiff.includes('diff')) difficulty = 'Hard'
+
+            return {
+              id: q.id || `${String.fromCharCode(65 + si)}${qi + 1}`,
+              text: q.text || `Question ${qi + 1}`,
+              difficulty,
+              marks: typeof q.marks === 'number' && q.marks > 0 ? q.marks : 1,
+            }
+          })
+        : [],
+    }))
+
+    if (!parsed.answerKey || !Array.isArray(parsed.answerKey)) {
+      parsed.answerKey = []
     }
 
     return parsed
-  } catch (error) {
+  } catch (error: any) {
     console.error('Question paper generation error:', error)
-    throw new Error('Failed to generate question paper')
+    throw new Error(error?.message ? `Generation failed: ${error.message}` : 'Failed to generate question paper')
   }
 }
 
@@ -190,20 +208,25 @@ export async function generateToolkitOutput(
     'essay-evaluator': 'Evaluate an essay response with score and comments',
   }
 
-  const completion = await client.chat.completions.create({
-    model: 'llama-3.3-70b-versatile',
-    temperature: 0.5,
-    messages: [
-      {
-        role: 'system',
-        content: 'You are an expert teaching assistant. Return concise, classroom-ready content in plain text with clear headings.',
-      },
-      {
-        role: 'user',
-        content: `${labels[tool]}\nTitle: ${title}\nTeacher input:\n${input}`,
-      },
-    ],
-  })
+  try {
+    const completion = await client.chat.completions.create({
+      model: 'llama-3.3-70b-versatile',
+      temperature: 0.5,
+      messages: [
+        {
+          role: 'system',
+          content: 'You are an expert teaching assistant. Return concise, classroom-ready content in plain text with clear headings.',
+        },
+        {
+          role: 'user',
+          content: `${labels[tool]}\nTitle: ${title}\nTeacher input:\n${input}`,
+        },
+      ],
+    })
 
-  return completion.choices[0]?.message?.content?.trim() || 'No output generated.'
+    return completion.choices[0]?.message?.content?.trim() || 'No output generated.'
+  } catch (error: any) {
+    console.error('Toolkit generation error:', error)
+    throw new Error(error?.message ? `Toolkit generation failed: ${error.message}` : 'Failed to generate toolkit output')
+  }
 }

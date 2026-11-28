@@ -43,7 +43,7 @@ export default function HomePage() {
           style={{ background: 'linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%)' }}>
           <div className="absolute right-0 top-0 w-48 h-48 rounded-full opacity-5 bg-white -translate-y-12 translate-x-12" />
           <div className="absolute right-16 bottom-0 w-24 h-24 rounded-full opacity-5 bg-orange-400 translate-y-8" />
-          <p className="text-xs text-gray-400 mb-1">Good morning 👋</p>
+          <p className="text-xs text-gray-400 mb-1">{new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening'} 👋</p>
           <h1 className="text-xl font-bold mb-1">Welcome back, {user?.name}</h1>
           <p className="text-sm text-gray-400 mb-5 capitalize">{user?.role} workspace · {user?.plan} plan</p>
           <Link href="/assignments/create"

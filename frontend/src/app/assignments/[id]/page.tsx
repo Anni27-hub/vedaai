@@ -39,9 +39,9 @@ export default function AssignmentDetailPage() {
   // WebSocket — catches real-time events if page is open during generation
   useJobSocket(id, (msg) => {
     if (msg.assignmentId !== id) return
-    if (msg.type === ('processing' as string)) {
+    if (msg.type === 'status' || (msg as any).status === 'processing' || msg.type === ('processing' as any)) {
       setAssignment(a => a ? { ...a, status: 'processing' } : a)
-      setWsMsg('AI is generating your question paper...')
+      setWsMsg(msg.message || 'AI is generating your question paper...')
     }
     if (msg.type === 'completed') {
       setAssignment(a => a ? { ...a, status: 'completed' } : a)
@@ -50,6 +50,7 @@ export default function AssignmentDetailPage() {
     }
     if (msg.type === 'failed') {
       setAssignment(a => a ? { ...a, status: 'failed' } : a)
+      if (msg.message) setWsMsg(msg.message)
       stopPolling()
     }
   })
@@ -100,7 +101,7 @@ export default function AssignmentDetailPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <Topbar backHref="/assignments" label="Create New" />
+      <Topbar backHref="/assignments" label={assignment?.title || 'Assignment Details'} />
 
       {assignment?.status === 'processing' && (
         <div className="bg-blue-50 border-b border-blue-100 px-6 py-3 flex items-center gap-3">
@@ -131,7 +132,7 @@ export default function AssignmentDetailPage() {
         ) : assignment?.status === 'failed' ? (
           <div className="flex flex-col items-center justify-center h-full gap-4">
             <XCircle className="text-red-400" size={40} />
-            <p className="text-gray-600 text-sm">Generation failed. Please try again.</p>
+            <p className="text-gray-600 text-sm max-w-md text-center">{wsMsg || 'Generation failed. Please try again.'}</p>
             <button onClick={handleRegenerate} className="btn-primary">
               <RefreshCw size={14} /> Try Again
             </button>

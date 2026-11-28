@@ -1,6 +1,8 @@
 import { Router, Request, Response } from 'express'
+import mongoose from 'mongoose'
 import multer from 'multer'
 import path from 'path'
+import fs from 'fs'
 import { Assignment } from '../models'
 import { QuestionPaper } from '../models'
 import { questionQueue } from '../lib/queue'
@@ -104,6 +106,9 @@ router.post('/', upload.single('file'), async (req: AuthRequest, res: Response) 
 // ─── GET /assignments/:id — single assignment ──────────────────
 router.get('/:id', async (req: AuthRequest, res: Response) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ success: false, error: 'Assignment not found' })
+    }
     const assignment = await Assignment.findOne({ _id: req.params.id, owner: req.user!.sub })
     if (!assignment) return res.status(404).json({ success: false, error: 'Not found' })
     res.json({ success: true, data: assignment })
@@ -115,9 +120,18 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
 // ─── DELETE /assignments/:id ───────────────────────────────────
 router.delete('/:id', async (req: AuthRequest, res: Response) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ success: false, error: 'Assignment not found' })
+    }
     const assignment = await Assignment.findOneAndDelete({ _id: req.params.id, owner: req.user!.sub })
     if (!assignment) return res.status(404).json({ success: false, error: 'Not found' })
     await QuestionPaper.deleteMany({ assignmentId: req.params.id })
+    if (assignment.fileUrl) {
+      const diskPath = path.join(process.cwd(), assignment.fileUrl)
+      if (fs.existsSync(diskPath)) {
+        try { fs.unlinkSync(diskPath) } catch {}
+      }
+    }
     res.json({ success: true, message: 'Deleted' })
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message })
@@ -127,6 +141,9 @@ router.delete('/:id', async (req: AuthRequest, res: Response) => {
 // ─── GET /assignments/:id/paper — get generated paper ─────────
 router.get('/:id/paper', async (req: AuthRequest, res: Response) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ success: false, error: 'Paper not found' })
+    }
     const assignment = await Assignment.exists({ _id: req.params.id, owner: req.user!.sub })
     if (!assignment) return res.status(404).json({ success: false, error: 'Not found' })
     const paper = await QuestionPaper.findOne({ assignmentId: req.params.id })
@@ -140,12 +157,14 @@ router.get('/:id/paper', async (req: AuthRequest, res: Response) => {
 // ─── POST /assignments/:id/regenerate ─────────────────────────
 router.post('/:id/regenerate', async (req: AuthRequest, res: Response) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ success: false, error: 'Assignment not found' })
+    }
     const assignment = await Assignment.findOne({ _id: req.params.id, owner: req.user!.sub })
     if (!assignment) return res.status(404).json({ success: false, error: 'Not found' })
 
     // Delete old paper
     await QuestionPaper.deleteMany({ assignmentId: req.params.id })
-    await Assignment.findByIdAndUpdate(req.params.id, { status: 'pending' })
 
     const job = await questionQueue.add('generate', {
       assignmentId: assignment._id.toString(),
@@ -156,6 +175,8 @@ router.post('/:id/regenerate', async (req: AuthRequest, res: Response) => {
       additionalInstructions: assignment.additionalInstructions,
       fileName: assignment.fileName,
     })
+
+    await Assignment.findByIdAndUpdate(req.params.id, { status: 'pending', jobId: job.id })
 
     res.json({ success: true, data: { jobId: job.id } })
   } catch (err: any) {

@@ -7,8 +7,10 @@ import { generateQuestionPaper } from './lib/ai'
 import { notifyClients } from './lib/websocket'
 
 export async function startWorker() {
-  await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/vedaai')
-  console.log('Worker connected to MongoDB')
+  if (mongoose.connection.readyState !== 1) {
+    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/vedaai')
+    console.log('Worker connected to MongoDB')
+  }
 
   const worker = new Worker<GenerationJobData>(
     QUEUE_NAME,
@@ -29,7 +31,7 @@ export async function startWorker() {
 
       await job.updateProgress(80)
       const qp = await QuestionPaper.create({
-        assignmentId,
+        assignmentId,     
         institutionName,
         courseName,
         examTitle,
@@ -57,6 +59,10 @@ export async function startWorker() {
     { connection: redisConnection, concurrency: 3 }
   )
 
+  worker.on('error', (err) => {
+    console.error('[Worker] Redis worker error:', err.message)
+  })
+
   worker.on('failed', async (job, err) => {
     console.error(`[Worker] Job ${job?.id} failed:`, err.message)
     if (job?.data.assignmentId) {
@@ -70,6 +76,14 @@ export async function startWorker() {
   })
 
   console.log(`Worker listening on queue: ${QUEUE_NAME}`)
+  return worker
+}
+
+if (require.main === module) {
+  startWorker().catch((err) => {
+    console.error('Failed to start worker process:', err)
+    process.exit(1)
+  })
 }
 
 export default startWorker

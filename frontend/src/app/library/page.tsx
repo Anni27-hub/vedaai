@@ -32,6 +32,14 @@ export default function LibraryPage() {
   const totalQuestions = papers.reduce((sum, paper) => sum + paper.questionCount, 0)
   const starred = papers.filter((paper) => paper.starred).length
 
+  const fmtDate = (d: string) => {
+    try {
+      return format(new Date(d), 'dd MMM')
+    } catch {
+      return ''
+    }
+  }
+
   return (
     <div className="flex flex-col h-full">
       <Topbar label="My Library" />
@@ -107,7 +115,7 @@ export default function LibraryPage() {
                 <div className="flex items-center gap-3 text-xs text-gray-400 pt-3 border-t border-gray-50">
                   <span className="flex items-center gap-1"><BookOpen size={11} /> {paper.questionCount} Qs</span>
                   <span className="flex items-center gap-1"><Star size={11} /> {paper.totalMarks} Marks</span>
-                  <span className="flex items-center gap-1 ml-auto"><Clock size={11} /> {format(new Date(paper.createdAt), 'dd MMM')}</span>
+                  <span className="flex items-center gap-1 ml-auto"><Clock size={11} /> {fmtDate(paper.createdAt)}</span>
                 </div>
               </div>
             ))}

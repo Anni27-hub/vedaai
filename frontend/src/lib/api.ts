@@ -24,8 +24,13 @@ export function getAccessToken() {
 }
 
 async function parse<T>(res: Response): Promise<T> {
-  const data = await res.json()
-  if (!data.success) throw new Error(data.error || 'Request failed')
+  let data: any
+  try {
+    data = await res.json()
+  } catch {
+    throw new Error(`Server returned status ${res.status} (${res.statusText || 'Unexpected response'})`)
+  }
+  if (!data?.success) throw new Error(data?.error || `Request failed with status ${res.status}`)
   return data.data as T
 }
 

@@ -6,7 +6,7 @@ export interface AuthRequest extends Request {
 }
 
 export function authenticate(req: AuthRequest, res: Response, next: NextFunction) {
-  const [scheme, token] = req.headers.authorization?.split(' ') || []
+  const [scheme, token] = req.headers.authorization?.split(' ') || []  //.split for the "Bearer <token>" format
   if (scheme !== 'Bearer' || !token) return res.status(401).json({ success: false, error: 'Authentication required' })
   try {
     req.user = verifyAccessToken(token)

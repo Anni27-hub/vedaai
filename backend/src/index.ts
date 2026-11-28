@@ -1,5 +1,5 @@
-import { startWorker } from "./worker";
 import "dotenv/config";
+import { startWorker } from "./worker";
 import express from "express";
 import cors from "cors";
 import http from "http";
@@ -28,7 +28,7 @@ app.use(
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
       const allowedOrigins = (
-        process.env.FRONTEND_URL || "http://localhost:3000"
+        process.env.FRONTEND_URL || "http://localhost:3000,http://127.0.0.1:3000"
       )
         .split(",")
         .map((value) => value.trim());
@@ -70,6 +70,12 @@ app.get("/api/health", (req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
 
+// ─── Global Error Handler ───────────────────────────────────────
+app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  console.error("API error:", err.message || err);
+  res.status(err.status || 500).json({ success: false, error: err.message || "Internal server error" });
+});
+
 // ─── HTTP + WebSocket server ───────────────────────────────────
 const server = http.createServer(app);
 setupWebSocket(server);
@@ -77,7 +83,8 @@ setupWebSocket(server);
 // ─── Connect MongoDB → start server ───────────────────────────
 async function main() {
   try {
-    await mongoose.connect(process.env.MONGODB_URI as string);
+    const mongoUri = process.env.MONGODB_URI || "mongodb://localhost:27017/vedaai";
+    await mongoose.connect(mongoUri);
 
     console.log("✅ Connected to MongoDB");
 

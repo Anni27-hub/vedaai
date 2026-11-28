@@ -21,7 +21,8 @@ export function useJobSocket(
   useEffect(() => {
     if (!assignmentId) return
 
-    const WS_URL = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:4000/ws'
+    const rawWs = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:4000/ws'
+    const WS_URL = rawWs.endsWith('/ws') ? rawWs : `${rawWs.replace(/\/+$/, '')}/ws`
     const ws = new WebSocket(WS_URL)
     wsRef.current = ws
 

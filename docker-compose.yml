@@ -8,6 +8,17 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7.0
+    container_name: vedaai-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
 
 volumes:
   redis_data:
+  mongo_data:

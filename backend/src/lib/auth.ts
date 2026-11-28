@@ -2,8 +2,8 @@ import crypto from 'crypto'
 import { Response } from 'express'
 import { RefreshToken, IUser } from '../models'
 
-const ACCESS_TOKEN_SECONDS = 15 * 60
-const REFRESH_TOKEN_DAYS = 30
+const ACCESS_TOKEN_SECONDS = 15 * 60 //15 minutes
+const REFRESH_TOKEN_DAYS = 30        //30 days
 const REFRESH_COOKIE = 'veda_refresh'
 
 export type AccessClaims = {
@@ -16,7 +16,7 @@ export type AccessClaims = {
 function secret() {
   const value = process.env.JWT_SECRET
   if (!value && process.env.NODE_ENV === 'production') throw new Error('JWT_SECRET is required in production')
-  return value || 'development-only-change-me'
+  return value || 'development-only-change-me'    
 }
 
 function base64url(value: string | Buffer) {
@@ -101,7 +101,8 @@ export function clearRefreshCookie(res: Response) {
 }
 
 export function readCookie(cookieHeader: string | undefined, name = REFRESH_COOKIE) {
-  return cookieHeader?.split(';').map((part) => part.trim().split('=')).find(([key]) => key === name)?.[1]
+  const raw = cookieHeader?.split(';').map((part) => part.trim().split('=')).find(([key]) => key === name)?.[1]
+  return raw ? decodeURIComponent(raw) : undefined
 }
 
 export function publicUser(user: IUser) {

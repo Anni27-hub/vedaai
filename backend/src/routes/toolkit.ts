@@ -1,4 +1,5 @@
 import { Router, Response } from 'express'
+import mongoose from 'mongoose'
 import { z } from 'zod'
 import { ToolkitRun } from '../models'
 import { generateToolkitOutput } from '../lib/ai'
@@ -35,6 +36,9 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
 
 router.delete('/runs/:id', async (req: AuthRequest, res: Response) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ success: false, error: 'Run not found' })
+    }
     const run = await ToolkitRun.findOneAndDelete({ _id: req.params.id, owner: req.user!.sub })
     if (!run) return res.status(404).json({ success: false, error: 'Run not found' })
     res.json({ success: true, data: null })

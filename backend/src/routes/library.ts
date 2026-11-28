@@ -1,4 +1,5 @@
 import { Router, Response } from 'express'
+import mongoose from 'mongoose'
 import { Assignment, QuestionPaper } from '../models'
 import { authenticate, AuthRequest } from '../middleware/auth'
 
@@ -22,8 +23,8 @@ router.get('/', async (req: AuthRequest, res: Response) => {
           subject: paper.subject,
           className: paper.className,
           totalMarks: paper.totalMarks,
-          questionCount: paper.sections.reduce((sum, section) => sum + section.questions.length, 0),
-          sectionCount: paper.sections.length,
+          questionCount: (paper.sections || []).reduce((sum, section) => sum + (section.questions?.length || 0), 0),
+          sectionCount: (paper.sections || []).length,
           starred: paper.starred,
           createdAt: paper.createdAt,
         }
@@ -36,6 +37,9 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
 router.patch('/:id/star', async (req: AuthRequest, res: Response) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ success: false, error: 'Paper not found' })
+    }
     const assignments = await Assignment.find({ owner: req.user!.sub }).select('_id')
     const paper = await QuestionPaper.findOne({ _id: req.params.id, assignmentId: { $in: assignments.map((assignment) => assignment._id) } })
     if (!paper) return res.status(404).json({ success: false, error: 'Paper not found' })

@@ -1,4 +1,5 @@
 import { Router, Response } from 'express'
+import mongoose from 'mongoose'
 import { z } from 'zod'
 import { Assignment, Group } from '../models'
 import { authenticate, AuthRequest } from '../middleware/auth'
@@ -45,6 +46,9 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 
 router.patch('/:id', async (req: AuthRequest, res: Response) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ success: false, error: 'Group not found' })
+    }
     const input = groupSchema.partial().parse(req.body)
     const group = await Group.findOneAndUpdate({ _id: req.params.id, owner: req.user!.sub }, input, { new: true })
     if (!group) return res.status(404).json({ success: false, error: 'Group not found' })
@@ -56,6 +60,9 @@ router.patch('/:id', async (req: AuthRequest, res: Response) => {
 
 router.delete('/:id', async (req: AuthRequest, res: Response) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ success: false, error: 'Group not found' })
+    }
     const group = await Group.findOneAndDelete({ _id: req.params.id, owner: req.user!.sub })
     if (!group) return res.status(404).json({ success: false, error: 'Group not found' })
     res.json({ success: true, data: null })
