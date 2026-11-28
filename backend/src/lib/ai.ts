@@ -5,6 +5,8 @@ const client = new Groq({
   apiKey: process.env.GROQ_API_KEY || '',
 })
 
+const DEFAULT_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b'
+
 export type QuestionType = {
   type: string
   count: number
@@ -121,7 +123,7 @@ export async function generateQuestionPaper(
     )
 
     const completion = await client.chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
+      model: DEFAULT_MODEL,
       temperature: 0.7,
       response_format: {
         type: 'json_object',
@@ -210,7 +212,7 @@ export async function generateToolkitOutput(
 
   try {
     const completion = await client.chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
+      model: DEFAULT_MODEL,
       temperature: 0.5,
       messages: [
         {
